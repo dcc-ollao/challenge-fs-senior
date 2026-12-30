@@ -1,3 +1,70 @@
+# Task Management Platform
+
+A React and Go implementation of the [senior full-stack challenge](#original-challenge-brief). Select a project, find a task assigned to you and change its status. Administrators can update and reassign any task. The browser filters the loaded list by text, status and, for administrators, assignee.
+
+![Tasks view for Workspace release with the In progress filter showing two of six tasks](docs/readme/tasks.png)
+
+*The local React app shows two tasks in progress. The API responses use fictional projects and users. Choose **Reset** to see all six tasks again.*
+
+## What happens when you change a status
+
+```mermaid
+sequenceDiagram
+    participant UI as React
+    participant API as Go API
+    participant DB as PostgreSQL
+    UI->>UI: Show the new status immediately
+    UI->>API: PUT /api/tasks/:id
+    API->>API: Check the session and input
+    API->>DB: Read the current task
+    alt Actor can update the task
+        API->>DB: Save changes
+        API-->>UI: Confirm update
+    else Permission denied
+        API-->>UI: Reject update
+        UI->>UI: Restore previous status and show error
+    end
+```
+
+The [task view](frontend/src/features/tasks/TasksPage.tsx) shows the new status immediately and keeps the previous value in case the request fails. The [API routes](backend/internal/routes/task_routes.go) require authentication. The [service](backend/internal/services/task_service.go) checks the existing assignment before accepting a member’s edit. The [service tests](backend/internal/services/task_service_test.go) cover these rules.
+
+## Run locally
+
+Use Docker Compose v2 for PostgreSQL, migrations and the Go API. Start with a fresh checkout and a local `.env` based on [.env.example](.env.example). Keep any existing configuration.
+
+```sh
+test -f .env || cp .env.example .env
+docker compose up -d db
+docker compose run --rm migrate
+docker compose up -d --build backend
+curl http://localhost:8080/health
+```
+
+Once the API responds, start the frontend from the same checkout with Node.js 22.13+ and npm.
+
+```sh
+cd frontend
+npm ci
+VITE_API_URL=http://localhost:8080 npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173) and register a local account. Create a project under **Projects**, then open **Tasks** and add a task. New accounts have the member role. The form creates unassigned tasks, so the status control stays disabled until an administrator assigns the task to you.
+
+For an optional demo dataset, inspect the [seed SQL](database/seeds/000001_seed.up.sql) before applying it to a disposable database. The seed directory includes both the setup and the rollback scripts.
+
+The [Compose frontend](docker-compose.yml) uses port **3000**. Its [Dockerfile](frontend/Dockerfile) sets `VITE_API_URL` after the Vite build, so the steps above supply it directly to the dev server. See [SOLUTION.md](SOLUTION.md) for implementation notes. The brief below lists the original evaluation criteria, including stretch goals.
+
+## Check the implementation
+
+Run `go test ./...` in [backend/](backend/) and `npm run build` in [frontend/](frontend/). The Go tests cover service permissions, route guards and middleware.
+
+---
+
+## Original challenge brief
+
+<details>
+<summary>Read the original requirements, evaluation criteria and submission instructions</summary>
+
 # Senior Full-Stack Developer Challenge: Task Management Platform
 
 ## Overview
@@ -301,3 +368,5 @@ If you choose Node.js or Python, explain in your SOLUTION.md:
 ---
 
 **Remember**: Quality over quantity. A well-implemented MVP with clean code, good tests, and solid documentation beats a feature-complete mess. Show us how you think, not just what you can copy-paste.
+
+</details>
